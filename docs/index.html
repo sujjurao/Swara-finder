@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swara Finder – Carnatic swara identification</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1d2330;--mut:#667085;--acc:#1f5fbf;--line:#e4e0d6;--ok:#1a7f4b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+header{padding:20px 28px;border-bottom:1px solid var(--line);background:var(--card);display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+header h1{margin:0;font-size:22px}header span{color:var(--mut);font-size:13px}
+main{max-width:1060px;margin:0 auto;padding:22px 20px 60px;display:grid;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+h2{margin:0 0 10px;font-size:15px;letter-spacing:.02em;text-transform:uppercase;color:var(--mut)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button,label.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;cursor:pointer}
+button.sec,label.btn.sec{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+input[type=file]{display:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stat b{display:block;font-size:24px}.stat small{color:var(--mut)}
+canvas{width:100%;display:block;border:1px solid var(--line);border-radius:8px;background:#fcfbf8}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:3px 11px;background:#f1efe8;font-weight:600}
+.chip.set{background:#e6f0ff;border-color:#b5cdf2;color:#174a96}
+#status{color:var(--mut);font-size:13px;margin-left:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+select{padding:8px;border-radius:8px;border:1px solid var(--line);font:inherit}
+.note{font-size:12.5px;color:var(--mut)}
+</style></head><body>
+<header><h1>Swara Finder</h1><span>Tonic-relative swara identification for Carnatic vocal audio · Dept. of MCA, NIE Mysuru</span></header>
+<main>
+<section class="card"><h2>1 · Audio</h2>
+<div class="row">
+<label class="btn">Upload audio<input id="file" type="file" accept="audio/*"></label>
+<button id="rec" class="sec">● Record</button>
+<button id="demo" class="sec">Demo scale (synthetic)</button>
+<span id="status">Choose a recording (up to 60 s is analysed).</span></div>
+<div class="row" style="margin-top:12px"><span class="note">Tonic:</span>
+<select id="tmode"><option value="auto">Automatic (learned ranker)</option><option value="heur">Heuristic (lowest 20%)</option><option value="man">Manual</option></select>
+<select id="tman" style="display:none"></select>
+<span class="note">Tolerance 45 cents · minimum segment 80 ms</span></div>
+<audio id="player" controls style="width:100%;margin-top:12px;display:none"></audio></section>
+<section class="card" id="res" style="display:none"><h2>2 · Result</h2>
+<div class="stats"><div class="stat"><small>Estimated tonic (Sa)</small><b id="s_ton">–</b><small id="s_tonn"></small></div>
+<div class="stat"><small>Voiced frames</small><b id="s_vf">–</b><small id="s_dur"></small></div>
+<div class="stat"><small>Swaras detected</small><b id="s_n">–</b><small>peaks above 3% of voiced time</small></div>
+<div class="stat"><small>Segments</small><b id="s_seg">–</b><small>after merging</small></div></div>
+<h2 style="margin-top:16px">Swara set</h2><div class="chips" id="set"></div>
+<h2 style="margin-top:16px">Swara sequence</h2><div class="chips" id="seq"></div></section>
+<section class="card" id="vis" style="display:none"><h2>3 · Pitch contour with swara bands</h2><canvas id="cv1" height="300"></canvas>
+<div class="grid2" style="margin-top:18px"><div><h2>Tonic-relative histogram (octave folded)</h2><canvas id="cv2" height="240"></canvas></div>
+<div><h2>Time per swara</h2><canvas id="cv3" height="240"></canvas></div></div>
+<p class="note">Method: RMS silence gate → YIN (80–800 Hz) → 5-frame median → tonic by a learned ranker on the pitch-class histogram → cents above Sa folded into one octave → nearest of 12 positions within 45 cents. Ambiguous positions are shown as R2/G1, G2/R3, D2/N1, N2/D3. Research prototype: accuracy on real concerts is limited.</p></section>
+</main>
+<script>
+const MODEL={"w": [7.01232, 7.22941, 7.41599, 6.72803, 4.79108, 2.0089, -0.95455, -3.30622, -4.46709, -4.24799, -2.99439, -1.33182, 0.12847, 1.19705, 1.82232, 1.95274, 1.56478, 0.77439, -0.13889, -0.93429, -1.44884, -1.51015, -1.01052, -0.04338, 0.94652, 1.46025, 1.29958, 0.74054, 0.23105, 0.00732, -0.04072, -0.03274, 0.13508, 0.59411, 1.28289, 1.90111, 2.17346, 2.08208, 1.78116, 1.44386, 1.25368, 1.37679, 1.74785, 2.03053, 1.8424, 1.1284, 0.15644, -0.84483, -1.79647, -2.4848, -2.57958, -1.87169, -0.5808, 0.78561, 1.83432, 2.39848, 2.33369, 1.59639, 0.24617, -1.39809, -2.86733, -3.66699, -3.56201, -2.41548, -0.48759, 1.75219, 3.65676, 4.72517, 4.84514, 4.33347, 3.7158, 3.42532, 3.5483, 3.78833, 3.53347, 2.22781, -0.05393, -2.33581, -3.43939, -2.91767, -1.45503, -0.09249, 0.80686, 1.49334, 2.14249, 2.49334, 2.28908, 1.68148, 1.19882, 1.06209, 1.06341, 1.00734, 1.05312, 1.37916, 1.81001, 1.97745, 1.74782, 1.32489, 0.92007, 0.42605, -0.34917, -1.30767, -2.02461, -2.1148, -1.496, -0.48718, 0.40972, 0.66746, -0.06271, -1.71915, -3.70022, -5.02298, -4.99352, -3.41396, -0.63177, 2.65314, 5.54679, 7.30615, 7.68626, 7.28336], "b": -10.09412};
+const NAMES=['S','R1','R2/G1','G2/R3','G3','M1','M2','P','D1','D2/N1','N2/D3','N3'];
+const COL=['#1f5fbf','#c0392b','#e67e22','#27ae60','#8e44ad','#16a085','#d35400','#2c3e50','#7f8c8d','#b9770e','#2e86c1','#a93226'];
+const NOTE=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const SR=22050,FR=2048,HOP=256,NB=120;
+const $=id=>document.getElementById(id);
+let ctx=null,buf=null,mediaRec=null,chunks=[];
+function setStatus(t){$('status').textContent=t}
+function hzName(f){const m=69+12*Math.log2(f/440);const r=Math.round(m);return NOTE[((r%12)+12)%12]+Math.floor(r/12-1)+(Math.abs(m-r)>0.15?(m>r?' +':' −')+Math.round(Math.abs(m-r)*100)+'c':'')}
+function yin(x,off){const W=1024,tmin=27,tmax=276,th=0.15;const d=new Float32Array(tmax+2);
+ for(let t=1;t<=tmax;t++){let s=0;for(let j=0;j<W;j++){const a=x[off+j]-x[off+j+t];s+=a*a}d[t]=s}
+ let run=0;const n=new Float32Array(tmax+2);n[0]=1;
+ for(let t=1;t<=tmax;t++){run+=d[t];n[t]=d[t]*t/(run||1)}
+ let tau=-1;for(let t=tmin;t<tmax;t++){if(n[t]<th){while(t+1<tmax&&n[t+1]<n[t])t++;tau=t;break}}
+ if(tau<0){let mn=1e9;for(let t=tmin;t<tmax;t++)if(n[t]<mn)mn=n[t];if(mn>0.35)return 0;
+  for(let t=tmin;t<tmax;t++){if(n[t]<=mn+0.05&&n[t]<=n[t-1]&&n[t]<=n[t+1]){tau=t;break}}if(tau<0)return 0}
+ const a=n[tau-1],b=n[tau],c=n[tau+1],den=a-2*b+c;const p=den?tau+0.5*(a-c)/den:tau;return SR/p}
+function median5(a){const o=new Float32Array(a.length);for(let i=0;i<a.length;i++){const w=[];for(let k=-2;k<=2;k++)w.push(a[Math.min(a.length-1,Math.max(0,i+k))]);w.sort((x,y)=>x-y);o[i]=w[2]}return o}
+function analyse(x){const maxS=Math.min(x.length,SR*60);const T=[],F=[];
+ let rmsAll=0;for(let i=0;i<maxS;i++)rmsAll+=x[i]*x[i];rmsAll=Math.sqrt(rmsAll/maxS);const gate=Math.max(0.15*rmsAll,1e-4);
+ for(let off=0;off+FR<=maxS;off+=HOP){let r=0;for(let j=0;j<1024;j++)r+=x[off+j]*x[off+j];r=Math.sqrt(r/1024);
+  const f=r<gate?0:yin(x,off);T.push((off+FR/2)/SR);F.push(f)}
+ return {t:T,f:median5(Float32Array.from(F))}}
+function pcHist(f){const h=new Float64Array(NB);let n=0;for(const v of f){if(v<=0)continue;const c=((1200*Math.log2(v/55))%1200+1200)%1200;h[Math.floor(c/10)%NB]++;n++}
+ const k=[];let s=0;for(let i=-6;i<=6;i++){const w=Math.exp(-0.5*(i/2)*(i/2));k.push(w);s+=w}
+ const o=new Float64Array(NB);for(let i=0;i<NB;i++){let a=0;for(let j=-6;j<=6;j++)a+=h[((i+j)%NB+NB)%NB]*k[j+6]/s;o[i]=a}
+ let tot=0;for(const v of o)tot+=v;for(let i=0;i<NB;i++)o[i]/=(tot||1);return o}
+function learnedTonicBin(h){let best=-1e9,bk=0;for(let k=0;k<NB;k++){let s=MODEL.b;for(let i=0;i<NB;i++)s+=MODEL.w[i]*Math.sqrt(h[(i+k)%NB]);if(s>best){best=s;bk=k}}return bk}
+function heurTonic(f){const v=f.filter(x=>x>50).sort((a,b)=>a-b);const k=Math.max(1,Math.floor(0.2*v.length));return v.slice(0,k).sort((a,b)=>a-b)[Math.floor(k/2)]}
+function binToHz(bin,ref){const base=55*Math.pow(2,(bin*10+5)/1200);const n=Math.round(Math.log2(ref/base));return base*Math.pow(2,n)}
+let R=null;
+function run(){if(!buf)return;setStatus('Analysing…');setTimeout(()=>{
+ const A=analyse(buf);const f=A.f,t=A.t;const voiced=f.filter(v=>v>50);
+ if(voiced.length<20){setStatus('Too little voiced sound found.');return}
+ const heur=heurTonic(f);const h=pcHist(f);const mode=$('tmode').value;let ton;
+ if(mode==='heur')ton=heur;else if(mode==='man')ton=parseFloat($('tman').value);else ton=binToHz(learnedTonicBin(h),heur);
+ R=decode(t,f,ton,heur);render();setStatus('Done.')},30)}
+function decode(t,f,ton,heur){const step=(t[1]-t[0])||0.0116;const lab=new Int16Array(f.length).fill(-1),cent=new Float32Array(f.length).fill(NaN);
+ for(let i=0;i<f.length;i++){if(f[i]<=50)continue;const c=((1200*Math.log2(f[i]/ton))%1200+1200)%1200;cent[i]=c;const p=Math.round(c/100)%12;const d=Math.abs(c-p*100);const dd=Math.min(d,1200-d);if(dd<=45)lab[i]=p}
+ const segs=[];let i=0;while(i<lab.length){let j=i;while(j<lab.length&&lab[j]===lab[i])j++;if(lab[i]>=0&&(j-i)*step*1000>=80)segs.push({p:lab[i],t0:t[i],t1:t[j-1]});i=j}
+ const seq=[];for(const s of segs)if(!seq.length||seq[seq.length-1]!==s.p)seq.push(s.p);
+ const tm=new Float64Array(12);let tot=0;for(const s of segs){tm[s.p]+=s.t1-s.t0+step;tot+=s.t1-s.t0+step}
+ const vt=f.filter(v=>v>50).length*step;const set=[];for(let p=0;p<12;p++)if(tm[p]>=0.03*vt)set.push(p);
+ const hist12=new Float64Array(12);let hn=0;for(let k=0;k<f.length;k++)if(!isNaN(cent[k])){hist12[Math.round(cent[k]/100)%12]++;hn++}
+ return {t,f,ton,cent,lab,segs,seq,tm,set,hist12,hn,step,heur,voiced:f.filter(v=>v>50).length}}
+function render(){$('res').style.display='';$('vis').style.display='';
+ $('s_ton').textContent=R.ton.toFixed(1)+' Hz';$('s_tonn').textContent='≈ '+hzName(R.ton)+' (heuristic: '+R.heur.toFixed(1)+' Hz)';
+ $('s_vf').textContent=R.voiced;$('s_dur').textContent=(R.t[R.t.length-1]).toFixed(1)+' s analysed';
+ $('s_n').textContent=R.set.length;$('s_seg').textContent=R.segs.length;
+ $('set').innerHTML=R.set.map(p=>'<span class="chip set">'+NAMES[p]+'</span>').join('')||'–';
+ $('seq').innerHTML=R.seq.slice(0,80).map(p=>'<span class="chip" style="border-color:'+COL[p]+'">'+NAMES[p]+'</span>').join('')+(R.seq.length>80?' …':'');
+ draw1();draw2();draw3()}
+function fit(c,h){const d=window.devicePixelRatio||1;c.width=c.clientWidth*d;c.height=h*d;const g=c.getContext('2d');g.scale(d,d);return [g,c.clientWidth,h]}
+function draw1(){const [g,W,H]=fit($('cv1'),300);g.clearRect(0,0,W,H);const L=44,B=24,T0=8;
+ const lo=Math.log2(R.ton/1.0)-0.0;const base=R.ton;// show two octaves: 0..2400 cents above Sa/2 .. simple: map cents relative to Sa within [-600,1800]
+ const cmin=-600,cmax=1800;const y=c=>T0+(H-B-T0)*(1-(c-cmin)/(cmax-cmin));
+ for(let o=-1;o<=1;o++)for(let p=0;p<12;p++){const c=o*1200+p*100;if(c<cmin||c>cmax)continue;g.fillStyle=COL[p]+'18';g.fillRect(L,y(c+45),W-L-6,y(c-45)-y(c+45));
+  if(o===0){g.fillStyle='#667085';g.font='11px system-ui';g.fillText(NAMES[p],4,y(c)+4)}}
+ const tmax=R.t[R.t.length-1];g.fillStyle='#667085';g.font='11px system-ui';for(let s=0;s<=tmax;s+=Math.max(1,Math.round(tmax/8))){const x=L+(W-L-6)*s/tmax;g.fillText(s+'s',x,H-6)}
+ g.lineWidth=1.8;let prev=null;
+ for(let i=0;i<R.f.length;i++){if(R.f[i]<=50){prev=null;continue}const c=1200*Math.log2(R.f[i]/R.ton);
+  // unwrap to nearest octave of the window [-600,1800)
+  let cc=c;while(cc<cmin)cc+=1200;while(cc>=cmax)cc-=1200;const x=L+(W-L-6)*R.t[i]/tmax,yy=y(cc);
+  const p=R.lab[i];g.strokeStyle=p>=0?COL[p]:'#aaa';if(prev&&Math.abs(prev[1]-yy)<40){g.beginPath();g.moveTo(prev[0],prev[1]);g.lineTo(x,yy);g.stroke()}prev=[x,yy]}}
+function draw2(){const [g,W,H]=fit($('cv2'),240);g.clearRect(0,0,W,H);const m=Math.max(...R.hist12)||1,bw=(W-30)/12;
+ for(let p=0;p<12;p++){const h=(H-40)*R.hist12[p]/m;g.fillStyle=COL[p];g.fillRect(24+p*bw+3,H-24-h,bw-6,h);g.fillStyle='#667085';g.font='10px system-ui';g.textAlign='center';g.fillText(NAMES[p].split('/')[0],24+p*bw+bw/2,H-8)}g.textAlign='left'}
+function draw3(){const [g,W,H]=fit($('cv3'),240);g.clearRect(0,0,W,H);const tot=R.tm.reduce((a,b)=>a+b,0)||1,m=Math.max(...R.tm)||1;
+ for(let p=0;p<12;p++){const w=(W-120)*R.tm[p]/m,y0=8+p*18;g.fillStyle=COL[p];g.fillRect(70,y0,w,13);g.fillStyle='#1d2330';g.font='11px system-ui';g.fillText(NAMES[p],6,y0+11);g.fillText((100*R.tm[p]/tot).toFixed(1)+'%',74+w,y0+11)}}
+async function load(arrayBuf){setStatus('Decoding…');ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
+ const d=await ctx.decodeAudioData(arrayBuf.slice(0));const n=Math.ceil(d.duration*SR);const off=new OfflineAudioContext(1,n,SR);
+ const s=off.createBufferSource();s.buffer=d;s.connect(off.destination);s.start();const r=await off.startRendering();buf=r.getChannelData(0);run()}
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('player').src=URL.createObjectURL(f);$('player').style.display='';await load(await f.arrayBuffer())};
+$('rec').onclick=async()=>{if(mediaRec&&mediaRec.state==='recording'){mediaRec.stop();return}
+ try{const st=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];mediaRec=new MediaRecorder(st);mediaRec.ondataavailable=e=>chunks.push(e.data);
+  mediaRec.onstop=async()=>{st.getTracks().forEach(t=>t.stop());$('rec').textContent='● Record';const b=new Blob(chunks);$('player').src=URL.createObjectURL(b);$('player').style.display='';await load(await b.arrayBuffer())};
+  mediaRec.start();$('rec').textContent='■ Stop';setStatus('Recording… sing a few phrases, then press Stop.')}catch(e){setStatus('Microphone not available: '+e.message)}};
+function synth(){// Shankarabharanam ascending+descending, Sa=146.83 Hz (D3), slight vibrato, just intonation ratios
+ const sa=146.83,rat=[1,9/8,5/4,4/3,3/2,5/3,15/8,2],seq=rat.concat(rat.slice(0,-1).reverse());const dur=0.7,NL=Math.round(dur*SR),n=seq.length*NL,x=new Float32Array(n);let ph=0;
+ for(let k=0;k<seq.length;k++){for(let i=0;i<NL;i++){const idx=k*NL+i;const tt=i/SR;const env=Math.min(1,tt/0.03,(dur-tt)/0.04);
+  const f=sa*seq[k]*(1+0.004*Math.sin(2*Math.PI*5.5*tt));ph+=2*Math.PI*f/SR;let v=0;for(let h=1;h<=5;h++)v+=Math.sin(h*ph)/h;x[idx]=0.3*env*v}}
+ return x}
+$('demo').onclick=()=>{buf=synth();const ac=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx=ac;const b=ac.createBuffer(1,buf.length,SR);b.copyToChannel(buf,0);
+ // WAV for the player
+ const w=new DataView(new ArrayBuffer(44+buf.length*2));const ws=(o,s)=>{for(let i=0;i<s.length;i++)w.setUint8(o+i,s.charCodeAt(i))};ws(0,'RIFF');w.setUint32(4,36+buf.length*2,true);ws(8,'WAVEfmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,SR,true);w.setUint32(28,SR*2,true);w.setUint16(32,2,true);w.setUint16(34,16,true);ws(36,'data');w.setUint32(40,buf.length*2,true);
+ for(let i=0;i<buf.length;i++)w.setInt16(44+i*2,Math.max(-1,Math.min(1,buf[i]))*32767,true);$('player').src=URL.createObjectURL(new Blob([w],{type:'audio/wav'}));$('player').style.display='';run()};
+$('tmode').onchange=()=>{$('tman').style.display=$('tmode').value==='man'?'':'none';run()};
+(function(){const s=$('tman');for(let o=2;o<=4;o++)for(let p=0;p<12;p++){const f=440*Math.pow(2,((o+1)*12+p-69)/12);if(f>=90&&f<=400){const op=document.createElement('option');op.value=f;op.textContent=NOTE[p]+o+' ('+f.toFixed(1)+' Hz)';s.appendChild(op)}}})();
+$('tman').onchange=run;window.addEventListener('resize',()=>{if(R){draw1();draw2();draw3()}});
+</script></body></html>

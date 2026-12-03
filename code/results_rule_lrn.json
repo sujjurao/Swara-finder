@@ -1,0 +1,147 @@
+{
+ "work|vocal|ann|tol45": {
+  "SER": 67.4,
+  "exact": 0.0,
+  "n": 651,
+  "mindur": [
+   120,
+   120,
+   120,
+   120,
+   120
+  ]
+ },
+ "work|vocal|ann|round": {
+  "SER": 66.1,
+  "exact": 0.2,
+  "n": 651,
+  "mindur": [
+   120,
+   120,
+   120,
+   120,
+   120
+  ]
+ },
+ "work|vocal|est|tol45": {
+  "SER": 74.2,
+  "exact": 0.2,
+  "n": 651,
+  "mindur": [
+   120,
+   120,
+   120,
+   120,
+   120
+  ]
+ },
+ "work|vocal|est|round": {
+  "SER": 73.6,
+  "exact": 0.2,
+  "n": 651,
+  "mindur": [
+   120,
+   120,
+   120,
+   120,
+   120
+  ]
+ },
+ "work|vocal|lrn|tol45": {
+  "SER": 70.0,
+  "exact": 0.2,
+  "n": 651,
+  "mindur": [
+   120,
+   120,
+   120,
+   120,
+   120
+  ]
+ },
+ "work|vocal|lrn|round": {
+  "SER": 69.5,
+  "exact": 0.2,
+  "n": 651,
+  "mindur": [
+   120,
+   120,
+   120,
+   120,
+   120
+  ]
+ },
+ "work|mix|ann|tol45": {
+  "SER": 55.1,
+  "exact": 1.6,
+  "n": 764,
+  "mindur": [
+   80,
+   80,
+   80,
+   80,
+   80
+  ]
+ },
+ "work|mix|ann|round": {
+  "SER": 54.6,
+  "exact": 1.8,
+  "n": 764,
+  "mindur": [
+   80,
+   80,
+   80,
+   80,
+   80
+  ]
+ },
+ "work|mix|est|tol45": {
+  "SER": 82.6,
+  "exact": 0.0,
+  "n": 764,
+  "mindur": [
+   80,
+   80,
+   80,
+   80,
+   80
+  ]
+ },
+ "work|mix|est|round": {
+  "SER": 84.6,
+  "exact": 0.0,
+  "n": 764,
+  "mindur": [
+   80,
+   120,
+   120,
+   120,
+   120
+  ]
+ },
+ "work|mix|lrn|tol45": {
+  "SER": 63.6,
+  "exact": 1.2,
+  "n": 764,
+  "mindur": [
+   80,
+   80,
+   80,
+   80,
+   80
+  ]
+ },
+ "work|mix|lrn|round": {
+  "SER": 63.9,
+  "exact": 1.0,
+  "n": 764,
+  "mindur": [
+   80,
+   80,
+   80,
+   80,
+   80
+  ]
+ },
+ "chance": 79.6
+}
